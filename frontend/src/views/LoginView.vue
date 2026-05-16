@@ -120,7 +120,15 @@ async function handleLogin() {
   try {
     const res: any = await authApi.login(form.username, form.password)
     localStorage.setItem('token', res.token)
-    localStorage.setItem('user', JSON.stringify({ realName: res.realName, role: res.role }))
+    localStorage.setItem('user', JSON.stringify({
+      realName: res.user.realName,
+      role: res.user.role,
+      tenantId: res.user.tenantId,
+      roleId: res.user.roleId
+    }))
+    if (res.expiryWarning) {
+      ElMessage.warning(res.expiryWarning)
+    }
     ElMessage.success('登录成功')
     router.push('/dashboard')
   } catch {

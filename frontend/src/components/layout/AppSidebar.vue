@@ -29,6 +29,7 @@
         v-for="item in navItems"
         :key="item.path"
         :to="item.path"
+        v-show="!item.adminOnly || isPlatformAdmin"
         :class="['sidebar__nav-item', { 'sidebar__nav-item--active': isActive(item.path) }]"
       >
         <el-icon :size="20"><component :is="item.icon" /></el-icon>
@@ -64,6 +65,14 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+/** 判断当前用户是否为平台管理员（role === 'admin'），用于控制管理员专属菜单的可见性 */
+const isPlatformAdmin = computed(() => {
+  try {
+    const u = JSON.parse(localStorage.getItem('user') || '{}')
+    return u.role === 'admin'
+  } catch { return false }
+})
+
 const route = useRoute()
 const router = useRouter()
 
@@ -82,7 +91,10 @@ const navItems = [
   { path: '/finance', icon: 'Money', label: '财务中心' },
   { path: '/history', icon: 'Clock', label: '历史查询' },
   { path: '/aftersales', icon: 'Warning', label: '售后管理' },
-  { path: '/dict', icon: 'Setting', label: '码值管理' }
+  { path: '/dict', icon: 'Setting', label: '码值管理' },
+  { path: '/users', icon: 'UserFilled', label: '用户管理' },
+  { path: '/roles', icon: 'Avatar', label: '角色管理' },
+  { path: '/tenants', icon: 'OfficeBuilding', label: '公司管理', adminOnly: true }
 ]
 
 /** 判断当前路由是否激活 */
