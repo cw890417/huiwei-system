@@ -70,6 +70,38 @@ CREATE TABLE login_logs (
     INDEX idx_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='登录日志表';
 
+-- 菜单定义表
+CREATE TABLE menus (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    parent_id BIGINT COMMENT '父菜单ID，NULL=顶级',
+    name VARCHAR(50) NOT NULL COMMENT '菜单名称',
+    path VARCHAR(100) COMMENT '前端路由路径',
+    icon VARCHAR(50) COMMENT 'Element Plus 图标名',
+    module VARCHAR(50) COMMENT '绑定的权限模块标识，NULL=纯分组节点',
+    sort_order INT NOT NULL DEFAULT 0 COMMENT '排序号',
+    visible TINYINT NOT NULL DEFAULT 1 COMMENT '1显示 0隐藏',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_parent (parent_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='菜单定义表';
+
+-- 菜单预置数据
+INSERT INTO menus (id, name, path, icon, module, sort_order) VALUES
+(1, '工作台',  '/dashboard',  'DataAnalysis', 'dashboard',  1),
+(2, '库存管理', '/inventory',  'Box',          'inventory',  2),
+(3, '团长信息', '/leaders',    'User',         'leaders',    3),
+(4, '订单处理', '/orders',     'ShoppingCart', 'orders',     4),
+(5, '商品管理', '/products',   'PriceTag',     'products',   5),
+(6, '打包清单', '/packing',    'Document',     'packing',    6),
+(7, '物流配送', '/shipping',   'Van',          'shipping',   7),
+(8, '财务中心', '/finance',    'Money',        'finance',    8),
+(9, '历史查询', '/history',    'Clock',        'history',    9),
+(10,'售后管理', '/aftersales', 'Warning',      'aftersales', 10),
+(11,'码值管理', '/dict',       'Setting',      'dict',       11),
+(12,'用户管理', '/users',      'UserFilled',   NULL,         12),
+(13,'角色管理', '/roles',      'Avatar',       NULL,         13),
+(14,'公司管理', '/tenants',    'OfficeBuilding', NULL,       14);
+
 -- 操作日志表
 CREATE TABLE operation_logs (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -88,6 +120,7 @@ CREATE TABLE operation_logs (
 -- 团长表
 CREATE TABLE leaders (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     name VARCHAR(100) NOT NULL COMMENT '团长姓名/店名',
     wx_name VARCHAR(100) COMMENT '微信名',
     wx_id VARCHAR(100) COMMENT '微信号',
@@ -110,6 +143,7 @@ CREATE TABLE leaders (
 -- 商品分类表
 CREATE TABLE categories (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     name VARCHAR(50) NOT NULL,
     sort_order INT DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -118,6 +152,7 @@ CREATE TABLE categories (
 -- 商品表
 CREATE TABLE products (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     code VARCHAR(50) COMMENT '编号',
     UNIQUE INDEX uk_code (code),
     name VARCHAR(200) NOT NULL COMMENT '商品名称',
@@ -142,6 +177,7 @@ CREATE TABLE products (
 -- 库存表
 CREATE TABLE inventory (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     product_id BIGINT NOT NULL COMMENT '商品ID',
     location VARCHAR(100) COMMENT '库位',
     batch_no VARCHAR(100) COMMENT '生产批次',
@@ -160,6 +196,7 @@ CREATE TABLE inventory (
 -- 库存待扣明细（按批次隔离）
 CREATE TABLE inventory_deduct_detail (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     inventory_id BIGINT NOT NULL,
     batch_date DATE NOT NULL COMMENT '配送日期=批次号',
     deduct_qty INT NOT NULL COMMENT '该批次待扣数量',
@@ -172,6 +209,7 @@ CREATE TABLE inventory_deduct_detail (
 -- 订单导入批次表
 CREATE TABLE order_batches (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     batch_date DATE NOT NULL COMMENT '配送日期=批次号',
     file_names JSON COMMENT '原始文件名列表',
     total_records INT DEFAULT 0,
@@ -185,6 +223,7 @@ CREATE TABLE order_batches (
 -- 订单明细表
 CREATE TABLE orders (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     batch_id BIGINT COMMENT '关联导入批次',
     order_type VARCHAR(20) COMMENT 'online/batch/add',
     buyer_name VARCHAR(100) COMMENT '买家',
@@ -210,6 +249,7 @@ CREATE TABLE orders (
 -- 确认配送单
 CREATE TABLE confirmed_orders (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     order_id BIGINT COMMENT '原始订单ID',
     batch_date DATE NOT NULL,
     leader_id BIGINT NOT NULL,
@@ -234,6 +274,7 @@ CREATE TABLE confirmed_orders (
 -- 延期配送表
 CREATE TABLE deferred_orders (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     confirmed_order_id BIGINT NOT NULL,
     original_batch_date DATE NOT NULL,
     deferred_to_date DATE NOT NULL,
@@ -245,6 +286,7 @@ CREATE TABLE deferred_orders (
 -- 城配线路表
 CREATE TABLE delivery_routes (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     batch_date DATE NOT NULL,
     route_name VARCHAR(100),
     driver_name VARCHAR(50),
@@ -259,6 +301,7 @@ CREATE TABLE delivery_routes (
 -- 线路点位表
 CREATE TABLE delivery_route_points (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     route_id BIGINT NOT NULL,
     leader_id BIGINT NOT NULL,
     sort_order INT DEFAULT 0,
@@ -271,6 +314,7 @@ CREATE TABLE delivery_route_points (
 -- 配送调度历史（学习数据）
 CREATE TABLE dispatch_history (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     batch_date DATE NOT NULL,
     dispatch_type VARCHAR(20) COMMENT 'manual/smart/import',
     routes_data JSON COMMENT '完整线路数据',
@@ -283,6 +327,7 @@ CREATE TABLE dispatch_history (
 -- 车辆配置表
 CREATE TABLE vehicles (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     plate VARCHAR(20) NOT NULL COMMENT '车牌号',
     type VARCHAR(30) COMMENT '车型',
     capacity_boxes INT DEFAULT 400 COMMENT '容量(标准箱当量)',
@@ -294,6 +339,7 @@ CREATE TABLE vehicles (
 -- 财务记录表
 CREATE TABLE finance_records (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     batch_date DATE NOT NULL,
     leader_id BIGINT NOT NULL,
     product_id BIGINT NOT NULL,
@@ -313,6 +359,7 @@ CREATE TABLE finance_records (
 -- 配送费记录表
 CREATE TABLE delivery_fee_records (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     batch_date DATE NOT NULL,
     leader_id BIGINT NOT NULL,
     delivery_type VARCHAR(20),
@@ -329,6 +376,7 @@ CREATE TABLE delivery_fee_records (
 -- 售后记录表
 CREATE TABLE after_sales_records (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     batch_date DATE,
     leader_id BIGINT NOT NULL,
     product_id BIGINT NOT NULL,
@@ -346,6 +394,7 @@ CREATE TABLE after_sales_records (
 -- 归档记录表
 CREATE TABLE archive_records (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL DEFAULT 1 COMMENT '所属公司ID',
     batch_date DATE NOT NULL,
     module VARCHAR(50) COMMENT 'orders/packing/shipping',
     record_count INT DEFAULT 0,
@@ -375,6 +424,23 @@ INSERT INTO sys_dict (dict_type, dict_label, dict_value, sort_order) VALUES
 ('delivery_type', '送市场', '送市场', 3),
 ('delivery_type', '暂放', '暂放', 4);
 
--- 默认管理员账号: admin / admin123
-INSERT INTO users (username, password_hash, real_name, role, permissions)
-VALUES ('admin', '$2a$10$O7YYjvhcYGXHXbpRpsmaXOnsIZ3chIz1iRlvLyErfWV0aGh4cJWB6', '系统管理员', 'admin', '{"*":["*"]}');
+-- 默认公司
+INSERT INTO tenants (id, name, contact_name) VALUES (1, '默认团队', '系统');
+
+-- 默认公司管理员角色（所有模块读写）
+INSERT INTO roles (id, tenant_id, name, description) VALUES (1, 1, '管理员', '默认管理员角色，拥有所有模块权限');
+
+-- 默认角色权限（全部11个模块读写）
+INSERT INTO role_permissions (role_id, module, perm_level) VALUES
+(1, 'dashboard', 'rw'), (1, 'inventory', 'rw'), (1, 'leaders', 'rw'),
+(1, 'orders', 'rw'), (1, 'products', 'rw'), (1, 'packing', 'rw'),
+(1, 'shipping', 'rw'), (1, 'finance', 'rw'), (1, 'history', 'rw'),
+(1, 'aftersales', 'rw'), (1, 'dict', 'rw');
+
+-- 平台管理员: admin / admin123
+INSERT INTO users (username, password_hash, real_name, role, tenant_id, role_id, status)
+VALUES ('admin', '$2a$10$O7YYjvhcYGXHXbpRpsmaXOnsIZ3chIz1iRlvLyErfWV0aGh4cJWB6', '系统管理员', 'admin', NULL, NULL, 1);
+
+-- 公司管理员: tenant_admin / admin123
+INSERT INTO users (username, password_hash, real_name, role, tenant_id, role_id, status)
+VALUES ('tenant_admin', '$2a$10$O7YYjvhcYGXHXbpRpsmaXOnsIZ3chIz1iRlvLyErfWV0aGh4cJWB6', '公司管理员', 'tenant_admin', 1, 1, 1);
