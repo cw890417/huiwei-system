@@ -71,9 +71,11 @@ public class JwtTokenProvider {
      * @param userId   用户主键 ID，存入 Token 的自定义声明中
      * @param username 用户名，作为 Token 的 subject
      * @param role     用户角色，存入 Token 的自定义声明中
+     * @param tenantId 所属公司ID，存入 Token 的自定义声明中
+     * @param roleId   角色ID，存入 Token 的自定义声明中
      * @return 签名后的 JWT Token 字符串（三段 Base64 用 '.' 分隔）
      */
-    public String generateToken(Long userId, String username, String role) {
+    public String generateToken(Long userId, String username, String role, Long tenantId, Long roleId) {
         Date now = new Date();
         // 计算过期时间 = 当前时间 + 有效期
         Date expiryDate = new Date(now.getTime() + expiration);
@@ -81,6 +83,8 @@ public class JwtTokenProvider {
                 .subject(username)           // 主题 = 用户名
                 .claim("userId", userId)     // 自定义声明：用户ID
                 .claim("role", role)         // 自定义声明：角色
+                .claim("tenantId", tenantId) // 自定义声明：所属公司ID
+                .claim("roleId", roleId)     // 自定义声明：角色ID
                 .issuedAt(now)               // 签发时间
                 .expiration(expiryDate)      // 过期时间
                 .signWith(key)               // HMAC-SHA 签名

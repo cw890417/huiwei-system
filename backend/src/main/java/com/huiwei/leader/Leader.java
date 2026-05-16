@@ -24,6 +24,11 @@ public class Leader {
     private Long id;
 
     /**
+     * 数据所属公司ID。
+     */
+    private Long tenantId;
+
+    /**
      * 团长真实姓名。
      */
     private String name;

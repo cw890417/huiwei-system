@@ -1,21 +1,48 @@
 package com.huiwei.common.config;
 
+import com.huiwei.common.security.PermissionInterceptor;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Spring MVC 配置类 —— 实现 {@link WebMvcConfigurer} 接口，预留自定义 MVC 配置入口。
+ * Spring MVC 配置类 —— 注册权限拦截器等自定义 MVC 配置。
  *
- * <p>当前为空实现，用于未来扩展需求，例如：
+ * <p>当前配置：
  * <ul>
- *   <li>添加自定义拦截器（Interceptor）</li>
- *   <li>配置跨域资源共享（CORS）的全局规则</li>
- *   <li>注册自定义参数解析器（ArgumentResolver）或返回值处理器（ReturnValueHandler）</li>
- *   <li>配置静态资源映射和缓存策略</li>
+ *   <li>注册 {@link PermissionInterceptor} 权限拦截器，拦截所有 {@code /api/v1/**} 请求，</li>
+ *   <li>排除 {@code /api/v1/auth/**}（认证接口，无需权限检查）。</li>
  * </ul>
- *
- * <p>{@code @Configuration} 确保此类被 Spring 容器管理，并能在应用启动时加载 MVC 相关配置。
  */
 @Configuration
 public class WebMvcConfig implements WebMvcConfigurer {
+
+    private final PermissionInterceptor permissionInterceptor;
+
+    /**
+     * 构造函数注入权限拦截器。
+     *
+     * @param permissionInterceptor 权限拦截器实例
+     */
+    public WebMvcConfig(PermissionInterceptor permissionInterceptor) {
+        this.permissionInterceptor = permissionInterceptor;
+    }
+
+    /**
+     * 注册拦截器到 Spring MVC 拦截器链。
+     *
+     * <p>拦截规则：
+     * <ul>
+     *   <li>匹配路径：{@code /api/v1/**} —— 所有API接口</li>
+     *   <li>排除路径：{@code /api/v1/auth/**} —— 认证接口不需要权限检查</li>
+     * </ul>
+     *
+     * @param registry 拦截器注册表
+     */
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(permissionInterceptor)
+                .addPathPatterns("/api/v1/**")
+                .excludePathPatterns("/api/v1/auth/**");
+    }
 }

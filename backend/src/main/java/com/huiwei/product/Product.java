@@ -23,6 +23,11 @@ public class Product {
     private Long id;
 
     /**
+     * 数据所属公司ID。
+     */
+    private Long tenantId;
+
+    /**
      * 商品编码（SKU 编码），用于唯一标识一个商品。
      */
     private String code;

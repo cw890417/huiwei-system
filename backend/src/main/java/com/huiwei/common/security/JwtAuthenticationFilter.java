@@ -1,5 +1,6 @@
 package com.huiwei.common.security;
 
+import com.huiwei.common.context.TenantContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -69,14 +70,24 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // 2. Token 存在且有效时，解析并设置认证信息到安全上下文
         if (token != null && jwtTokenProvider.validateToken(token)) {
             var claims = jwtTokenProvider.parseToken(token);
-            // 3. 构建认证令牌：主体为用户名，密码为空，权限列表暂时为空
+            // 3. 提取 tenantId，设置到 ThreadLocal，供 MyBatis-Plus 租户插件使用
+            Object tid = claims.get("tenantId");
+            if (tid != null) {
+                TenantContext.set(((Number) tid).longValue());
+            }
+            // 4. 构建认证令牌：主体为用户名，密码为空，权限列表暂时为空
             var auth = new UsernamePasswordAuthenticationToken(
                     claims.getSubject(), null, Collections.emptyList());
-            // 4. 将认证信息存入 Spring Security 上下文，后续 Controller 可通过 Principal 获取
+            // 5. 将认证信息存入 Spring Security 上下文，后续 Controller 可通过 Principal 获取
             SecurityContextHolder.getContext().setAuthentication(auth);
         }
-        // 5. 无论认证是否通过，都继续执行后续过滤器链
-        filterChain.doFilter(request, response);
+        try {
+            // 6. 继续执行后续过滤器链
+            filterChain.doFilter(request, response);
+        } finally {
+            // 7. 请求结束后清除 ThreadLocal，防止内存泄漏
+            TenantContext.clear();
+        }
     }
 
     /**

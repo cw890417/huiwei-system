@@ -22,6 +22,11 @@ public class Category {
     private Long id;
 
     /**
+     * 数据所属公司ID。
+     */
+    private Long tenantId;
+
+    /**
      * 分类名称（如：蔬菜水果、肉禽蛋奶等）。
      */
     private String name;
