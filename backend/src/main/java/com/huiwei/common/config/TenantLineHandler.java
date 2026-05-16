@@ -55,9 +55,16 @@ public class TenantLineHandler implements com.baomidou.mybatisplus.extension.plu
     /**
      * 判断是否需要忽略某个表的租户过滤。
      *
+     * <p>当租户ID为 null 时（平台管理员），跳过所有表的租户过滤，允许跨租户查看数据。
+     * 当租户ID非 null 时，只跳过管理类表。
+     *
      * @param tableName 表名
      * @return true=跳过租户过滤，false=添加租户条件
      */
     @Override
-    public boolean ignoreTable(String tableName) { return IGNORE_TABLES.contains(tableName); }
+    public boolean ignoreTable(String tableName) {
+        // 平台管理员（租户ID为null）：跳过所有表的租户过滤，可跨公司查看数据
+        if (TenantContext.get() == null) return true;
+        return IGNORE_TABLES.contains(tableName);
+    }
 }
