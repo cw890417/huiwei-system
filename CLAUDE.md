@@ -28,4 +28,16 @@ cd frontend && npm run dev
 ## 数据库
 
 MySQL: localhost:3306/huiwei | root / huiwei123
-管理员: admin / admin123
+
+### 预设账号
+
+| 用户名 | 密码 | 角色 | 说明 |
+|--------|------|------|------|
+| admin | admin123 | 平台管理员 | 跨所有公司，管理租户 |
+| tenant_admin | admin123 | 公司管理员 | 默认公司管理员 |
+
+### 权限系统
+
+- **多租户**: 所有业务表含 `tenant_id`，MyBatis-Plus 插件自动注入 WHERE 条件
+- **RBAC**: 租户 → 角色 → 用户，11 个模块，每个模块可设 r(只读)/rw(读写)
+- **到期管理**: 定时任务每天凌晨2点扫描，到期自动禁用；登录时提前7天提醒
