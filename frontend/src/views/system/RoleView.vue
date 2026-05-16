@@ -1,7 +1,7 @@
 <!--
   RoleView.vue - 角色管理页面
   功能：角色的增删改查，支持为每个角色配置模块级权限（无权限/只读/读写）。
-  模块列表与导航菜单一一对应。
+  权限配置面板从菜单树动态渲染，叶子节点（有 module）显示权限 radio。
 -->
 <template>
   <div class="page-content">
@@ -29,7 +29,7 @@
     </div>
 
     <!-- 添加/编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑角色' : '添加角色'" width="600px" @close="resetForm">
+    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑角色' : '添加角色'" width="700px" @close="resetForm">
       <el-form :model="form" label-width="100px">
         <el-form-item label="角色名称" required>
           <el-input v-model="form.name" />
@@ -38,14 +38,29 @@
           <el-input v-model="form.description" />
         </el-form-item>
         <el-form-item label="模块权限" required>
-          <div v-for="m in modules" :key="m.key" class="perm-row">
-            <span class="perm-label">{{ m.label }}</span>
-            <el-radio-group v-model="permMap[m.key]">
-              <el-radio value="">无权限</el-radio>
-              <el-radio value="r">只读</el-radio>
-              <el-radio value="rw">读写</el-radio>
-            </el-radio-group>
-          </div>
+          <template v-for="item in menuTree" :key="item.id">
+            <!-- 叶子节点：显示权限 radio 行 -->
+            <div v-if="!item.children || item.children.length === 0" class="perm-row">
+              <span class="perm-label">{{ item.name }}</span>
+              <el-radio-group v-model="permMap[item.module!]" v-if="item.module">
+                <el-radio value="">无权限</el-radio>
+                <el-radio value="r">只读</el-radio>
+                <el-radio value="rw">读写</el-radio>
+              </el-radio-group>
+            </div>
+            <!-- 有子节点的分组 -->
+            <template v-else>
+              <div class="perm-group-title">{{ item.name }}</div>
+              <div v-for="child in item.children" :key="child.id" class="perm-row">
+                <span class="perm-label" style="padding-left: 24px;">{{ child.name }}</span>
+                <el-radio-group v-model="permMap[child.module!]" v-if="child.module">
+                  <el-radio value="">无权限</el-radio>
+                  <el-radio value="r">只读</el-radio>
+                  <el-radio value="rw">读写</el-radio>
+                </el-radio-group>
+              </div>
+            </template>
+          </template>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -60,30 +75,45 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRoleStore } from '@/stores/role'
+import { menuApi } from '@/api/menu'
 import type { Role } from '@/types/role'
+import type { MenuNode } from '@/types/menu'
 
 const store = useRoleStore()
 const dialogVisible = ref(false)
 
-/** 系统中可分配权限的模块列表，与侧边栏导航一一对应 */
-const modules = [
-  { key: 'dashboard', label: '工作台' },
-  { key: 'inventory', label: '库存管理' },
-  { key: 'leaders', label: '团长信息' },
-  { key: 'orders', label: '订单处理' },
-  { key: 'products', label: '商品管理' },
-  { key: 'packing', label: '打包清单' },
-  { key: 'shipping', label: '物流配送' },
-  { key: 'finance', label: '财务中心' },
-  { key: 'history', label: '历史查询' },
-  { key: 'aftersales', label: '售后管理' },
-  { key: 'dict', label: '码值管理' }
-]
+/** 全量菜单树（用于渲染权限配置面板） */
+const menuTree = ref<MenuNode[]>([])
 
-/** 默认权限映射：所有模块初始为无权限（空字符串） */
-const defaultPermMap: Record<string, string> = {}
-modules.forEach(m => { defaultPermMap[m.key] = '' })
-const permMap = reactive<Record<string, string>>({ ...defaultPermMap })
+/** 权限映射：module → permLevel（'' | 'r' | 'rw'） */
+const permMap = reactive<Record<string, string>>({})
+
+/** 默认权限映射：从全量菜单树中提取所有叶子模块 */
+function buildDefaultPermMap(tree: MenuNode[]): Record<string, string> {
+  const map: Record<string, string> = {}
+  function walk(nodes: MenuNode[]) {
+    for (const n of nodes) {
+      if (n.module && (!n.children || n.children.length === 0)) {
+        map[n.module] = ''
+      }
+      if (n.children && n.children.length > 0) walk(n.children)
+    }
+  }
+  walk(tree)
+  return map
+}
+
+/** 加载全量菜单树 */
+async function loadMenuTree() {
+  try {
+    menuTree.value = await menuApi.list()
+    // 初始化权限映射（合并默认值，保留已有值）
+    const defaults = buildDefaultPermMap(menuTree.value)
+    for (const [k] of Object.entries(defaults)) {
+      if (!(k in permMap)) permMap[k] = ''
+    }
+  } catch { /* 加载失败保持空面板 */ }
+}
 
 /** 表单默认值 */
 const defaultForm = { name: '', description: '' }
@@ -92,7 +122,8 @@ const form = reactive<Record<string, any>>({ ...defaultForm })
 /** 重置表单和权限映射 */
 function resetForm() {
   Object.assign(form, { ...defaultForm })
-  Object.assign(permMap, { ...defaultPermMap })
+  const defaults = buildDefaultPermMap(menuTree.value)
+  Object.assign(permMap, defaults)
 }
 
 /** 从后端获取角色列表 */
@@ -101,6 +132,8 @@ function fetchData() { store.fetchRoles() }
 /** 打开添加/编辑弹窗 */
 async function openDialog(role?: Role) {
   resetForm()
+  // 确保菜单树已加载
+  if (menuTree.value.length === 0) await loadMenuTree()
   if (role) {
     form.id = role.id
     form.name = role.name
@@ -121,7 +154,7 @@ async function handleSave() {
   if (!form.name.trim()) return ElMessage.warning('角色名称不能为空')
   // 将权限映射转换为后端所需的字符串数组格式 ["module:level", ...]
   const permissions = Object.entries(permMap)
-    .filter(([, v]) => v)  // 过滤掉无权限的模块
+    .filter(([, v]) => v)
     .map(([k, v]) => `${k}:${v}`)
   if (permissions.length === 0) return ElMessage.warning('请至少配置一个模块权限')
   try {
@@ -146,7 +179,10 @@ async function handleDelete(row: Role) {
   }
 }
 
-onMounted(() => fetchData())
+onMounted(() => {
+  fetchData()
+  loadMenuTree()
+})
 </script>
 
 <style scoped>
@@ -165,5 +201,15 @@ onMounted(() => fetchData())
   font-weight: 500;
   color: #374151;
   min-width: 80px;
+}
+
+/* 分组标题（有子节点的菜单名） */
+.perm-group-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
+  padding: 12px 0 6px;
+  margin-top: 4px;
+  border-bottom: 1px solid #e5e7eb;
 }
 </style>
