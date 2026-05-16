@@ -25,16 +25,13 @@
 
     <!-- 导航菜单 -->
     <nav class="sidebar__nav">
-      <router-link
-        v-for="item in navItems"
-        :key="item.path"
-        :to="item.path"
-        v-show="!item.adminOnly || isPlatformAdmin"
-        :class="['sidebar__nav-item', { 'sidebar__nav-item--active': isActive(item.path) }]"
-      >
-        <el-icon :size="20"><component :is="item.icon" /></el-icon>
-        <span class="sidebar__nav-label" v-show="!collapsed">{{ item.label }}</span>
-      </router-link>
+      <SidebarMenuItem
+        v-for="item in menuTree"
+        :key="item.id"
+        :item="item"
+        :collapsed="collapsed"
+        :current-path="route.path"
+      />
     </nav>
 
     <!-- 底部用户区域 -->
@@ -62,16 +59,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-
-/** 判断当前用户是否为平台管理员（role === 'admin'），用于控制管理员专属菜单的可见性 */
-const isPlatformAdmin = computed(() => {
-  try {
-    const u = JSON.parse(localStorage.getItem('user') || '{}')
-    return u.role === 'admin'
-  } catch { return false }
-})
+import { menuApi } from '@/api/menu'
+import type { MenuNode } from '@/types/menu'
+import SidebarMenuItem from './SidebarMenuItem.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -79,28 +71,16 @@ const router = useRouter()
 /** 侧边栏收起/展开状态 */
 const collapsed = ref(false)
 
-/** 导航菜单项配置 */
-const navItems = [
-  { path: '/dashboard', icon: 'DataAnalysis', label: '工作台' },
-  { path: '/inventory', icon: 'Box', label: '库存管理' },
-  { path: '/leaders', icon: 'User', label: '团长信息' },
-  { path: '/orders', icon: 'ShoppingCart', label: '订单处理' },
-  { path: '/products', icon: 'PriceTag', label: '商品管理' },
-  { path: '/packing', icon: 'Document', label: '打包清单' },
-  { path: '/shipping', icon: 'Van', label: '物流配送' },
-  { path: '/finance', icon: 'Money', label: '财务中心' },
-  { path: '/history', icon: 'Clock', label: '历史查询' },
-  { path: '/aftersales', icon: 'Warning', label: '售后管理' },
-  { path: '/dict', icon: 'Setting', label: '码值管理' },
-  { path: '/users', icon: 'UserFilled', label: '用户管理' },
-  { path: '/roles', icon: 'Avatar', label: '角色管理' },
-  { path: '/tenants', icon: 'OfficeBuilding', label: '公司管理', adminOnly: true }
-]
+/** 从 API 加载的菜单树 */
+const menuTree = ref<MenuNode[]>([])
 
-/** 判断当前路由是否激活 */
-function isActive(path: string) {
-  return route.path === path || (path !== '/dashboard' && route.path.startsWith(path))
-}
+onMounted(async () => {
+  try {
+    menuTree.value = await menuApi.userMenus()
+  } catch {
+    menuTree.value = []
+  }
+})
 
 /** 从 localStorage 解析用户名 */
 const userName = computed(() => {
