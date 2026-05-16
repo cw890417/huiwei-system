@@ -1,6 +1,7 @@
 package com.huiwei.role;
 
 import com.huiwei.common.dto.ApiResponse;
+import com.huiwei.menu.MenuService;
 import com.huiwei.role.dto.RoleSaveRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
@@ -17,7 +18,7 @@ import java.util.Map;
  * <p>接口说明：
  * <ul>
  *   <li>{@code GET /} —— 查询当前租户下所有角色</li>
- *   <li>{@code GET /{id}} —— 查询单个角色详情（含权限列表）</li>
+ *   <li>{@code GET /{id}} —— 查询单个角色详情（含权限列表和全量菜单树）</li>
  *   <li>{@code POST /} —— 创建角色并分配权限</li>
  *   <li>{@code PUT /{id}} —— 更新角色信息及权限</li>
  *   <li>{@code DELETE /{id}} —— 删除角色及其权限</li>
@@ -28,9 +29,11 @@ import java.util.Map;
 public class RoleController {
 
     private final RoleService roleService;
+    private final MenuService menuService;
 
-    public RoleController(RoleService roleService) {
+    public RoleController(RoleService roleService, MenuService menuService) {
         this.roleService = roleService;
+        this.menuService = menuService;
     }
 
     /**
@@ -44,10 +47,10 @@ public class RoleController {
     }
 
     /**
-     * 查询角色详情，包含角色基本信息和模块权限列表。
+     * 查询角色详情，包含角色基本信息、模块权限列表和全量菜单树。
      *
      * @param id 角色ID
-     * @return 包含 role（角色信息）和 permissions（权限列表）的 Map
+     * @return 包含 role（角色信息）、permissions（权限列表）、menus（全量菜单树）的 Map
      */
     @GetMapping("/{id}")
     public ApiResponse<Map<String, Object>> get(@PathVariable Long id) {
@@ -56,6 +59,7 @@ public class RoleController {
         Map<String, Object> result = new HashMap<>();
         result.put("role", role);
         result.put("permissions", perms);
+        result.put("menus", menuService.getFullMenuTree());
         return ApiResponse.success(result);
     }
 
