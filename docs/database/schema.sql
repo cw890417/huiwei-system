@@ -8,18 +8,67 @@ USE huiwei;
 -- 基础设施
 -- ============================================================
 
+-- 租户表
+CREATE TABLE tenants (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL COMMENT '公司名称',
+    contact_name VARCHAR(50) COMMENT '联系人',
+    contact_phone VARCHAR(20) COMMENT '联系电话',
+    expired_at DATETIME COMMENT '到期时间，NULL=永不过期',
+    status TINYINT NOT NULL DEFAULT 1 COMMENT '1启用 0禁用',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='公司/租户表';
+
+-- 角色表
+CREATE TABLE roles (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id BIGINT NOT NULL COMMENT '所属公司ID',
+    name VARCHAR(50) NOT NULL COMMENT '角色名称',
+    description VARCHAR(200) COMMENT '角色描述',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_tenant (tenant_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色表';
+
+-- 角色权限明细表
+CREATE TABLE role_permissions (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    role_id BIGINT NOT NULL COMMENT '角色ID',
+    module VARCHAR(50) NOT NULL COMMENT '模块标识',
+    perm_level VARCHAR(10) NOT NULL COMMENT 'r=只读 rw=读写',
+    INDEX idx_role (role_id),
+    UNIQUE INDEX uk_role_module (role_id, module)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色权限明细表';
+
 -- 用户表
 CREATE TABLE users (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(50) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     real_name VARCHAR(50),
-    role VARCHAR(20) NOT NULL DEFAULT 'viewer' COMMENT 'admin/editor/viewer',
-    permissions JSON COMMENT '板块权限',
+    role VARCHAR(20) NOT NULL DEFAULT 'viewer' COMMENT 'admin/tenant_admin/editor/viewer',
+    tenant_id BIGINT COMMENT '所属公司ID，平台管理员为NULL',
+    role_id BIGINT COMMENT '角色ID',
+    expired_at DATETIME COMMENT '个人到期时间，NULL=永不过期',
     status TINYINT NOT NULL DEFAULT 1 COMMENT '1启用 0禁用',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_tenant (tenant_id)
 ) ENGINE=InnoDB;
+
+-- 登录日志表
+CREATE TABLE login_logs (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT COMMENT '用户ID',
+    username VARCHAR(50) COMMENT '尝试登录的用户名',
+    ip VARCHAR(50) COMMENT '登录IP',
+    result VARCHAR(20) NOT NULL COMMENT 'success/failed/expired/disabled',
+    message VARCHAR(200) COMMENT '附加信息',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_user (user_id),
+    INDEX idx_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='登录日志表';
 
 -- 操作日志表
 CREATE TABLE operation_logs (
