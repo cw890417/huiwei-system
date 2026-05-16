@@ -13,7 +13,7 @@
 - Entity 的 `createdAt`/`updatedAt` 自动填充需 `MyMetaObjectHandler` bean
 - 前端 axios 拦截器已处理 blob 响应（导出），`responseType: 'blob'` 时跳过 JSON 解包
 - Vue Router 5.x 路由守卫用 `return` 而非 `next()`
-- **数据库表结构变更必须同步更新 `docs/database/schema.sql`**（字段、约束、索引、注释），确保该文件始终与 `mysql -u root -phuiwei123 -h localhost huiwei` 中的实际表结构一致
+- **数据库表结构或初始化数据变更必须同步更新 `docs/database/schema.sql`**（建表语句、字段、约束、索引、注释、种子数据），确保该文件是完整的可部署建库脚本，始终与 `mysql -u root -phuiwei123 -h localhost huiwei` 中的实际结构一致
 
 ## 启动
 
