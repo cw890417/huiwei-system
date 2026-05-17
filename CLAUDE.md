@@ -42,3 +42,6 @@ MySQL: localhost:3306/huiwei | root / huiwei123
 - **RBAC**: 租户 → 角色 → 用户，11 个模块，每个模块可设 r(只读)/rw(读写)
 - **到期管理**: 定时任务每天凌晨2点扫描，到期自动禁用；登录时提前7天提醒
 - **菜单系统**: 菜单存储在 `menus` 表，支持 3 级级联，可见性由角色权限决定，`/api/v1/menus/user` 返回当前用户可见菜单树
+- **前端布局**: AppLayout → AppSidebar（可折叠） + AppHeader（折叠按钮 + 面包屑 + 用户） + AppTabBar（多标签页，支持固定/右键关闭/持久化） + keep-alive(router-view)
+- **全局 Store**: useAppStore（侧边栏折叠状态）、useMenuStore（菜单树共享）、useTabStore（标签页状态 + localStorage 持久化）
+- **菜单层级**: 公司管理/用户管理/角色管理/码值管理归属「系统管理」一级菜单下，路由前缀 `/system/*`
