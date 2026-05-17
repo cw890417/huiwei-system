@@ -183,6 +183,10 @@ export const useTabStore = defineStore('tabs', () => {
     tabs.value = tabs.value.filter((t, i) =>
       i >= idx || isHome(t.path) || isPinned(t.path)
     )
+    if (!tabs.value.some(t => t.path === activeTab.value)) {
+      activeTab.value = path
+      router.push(path)
+    }
   }
 
   /** 关闭右侧 */
@@ -192,6 +196,10 @@ export const useTabStore = defineStore('tabs', () => {
     tabs.value = tabs.value.filter((t, i) =>
       i <= idx || isHome(t.path) || isPinned(t.path)
     )
+    if (!tabs.value.some(t => t.path === activeTab.value)) {
+      activeTab.value = path
+      router.push(path)
+    }
   }
 
   /** 关闭全部（保留首页 + 固定标签） */
