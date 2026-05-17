@@ -1,124 +1,54 @@
 <!--
   AppSidebar.vue - 可折叠侧边栏组件
-  参考 reliant-inventory-pro 设计：
-  - 展开 256px，收起 80px，transition-all duration-300
-  - 品牌区 + 导航菜单 + 底部用户区
-  - 激活项：bg-blue-600 text-white rounded-xl shadow-lg
+  折叠状态由 useAppStore 共享，菜单数据由 useMenuStore 提供
 -->
 <template>
-  <aside :class="['sidebar', { 'sidebar--collapsed': collapsed }]">
+  <aside :class="['sidebar', { 'sidebar--collapsed': appStore.sidebarCollapsed }]">
     <!-- 品牌标识区域 -->
     <div class="sidebar__brand">
       <div class="sidebar__brand-icon">
         <el-icon :size="24"><Grid /></el-icon>
       </div>
-      <div class="sidebar__brand-text" v-show="!collapsed">
+      <div class="sidebar__brand-text" v-show="!appStore.sidebarCollapsed">
         <span class="sidebar__brand-title">回为数据</span>
         <span class="sidebar__brand-sub">数据处理平台</span>
       </div>
     </div>
 
-    <!-- 收起/展开切换按钮 -->
-    <button class="sidebar__toggle" @click="collapsed = !collapsed">
-      <el-icon :size="20"><Fold v-if="!collapsed" /><Expand v-else /></el-icon>
-    </button>
-
     <!-- 导航菜单 -->
     <nav class="sidebar__nav">
       <SidebarMenuItem
-        v-for="item in menuTree"
+        v-for="item in menuStore.menuTree"
         :key="item.id"
         :item="item"
-        :collapsed="collapsed"
+        :collapsed="appStore.sidebarCollapsed"
         :current-path="route.path"
       />
     </nav>
-
-    <!-- 底部用户区域 -->
-    <div class="sidebar__user">
-      <img
-        class="sidebar__avatar"
-        :src="avatarUrl"
-        alt="用户头像"
-      />
-      <div class="sidebar__user-info" v-show="!collapsed">
-        <span class="sidebar__user-name">{{ userName }}</span>
-        <span class="sidebar__user-role">{{ userRole }}</span>
-      </div>
-      <!-- 退出按钮 -->
-      <button
-        v-show="!collapsed"
-        class="sidebar__logout"
-        title="退出登录"
-        @click="handleLogout"
-      >
-        <el-icon :size="18"><SwitchButton /></el-icon>
-      </button>
-    </div>
   </aside>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { menuApi } from '@/api/menu'
-import type { MenuNode } from '@/types/menu'
+import { useRoute } from 'vue-router'
+import { useAppStore } from '@/stores/app'
+import { useMenuStore } from '@/stores/menu'
 import SidebarMenuItem from './SidebarMenuItem.vue'
 
 const route = useRoute()
-const router = useRouter()
+const appStore = useAppStore()
+const menuStore = useMenuStore()
 
-/** 侧边栏收起/展开状态 */
-const collapsed = ref(false)
-
-/** 从 API 加载的菜单树 */
-const menuTree = ref<MenuNode[]>([])
-
-onMounted(async () => {
-  try {
-    menuTree.value = await menuApi.userMenus()
-  } catch {
-    menuTree.value = []
-  }
-})
-
-/** 从 localStorage 解析用户名 */
-const userName = computed(() => {
-  try {
-    const u = JSON.parse(localStorage.getItem('user') || '{}')
-    return u.realName || '管理员'
-  } catch { return '管理员' }
-})
-
-/** 用户角色 */
-const userRole = computed(() => {
-  try {
-    const u = JSON.parse(localStorage.getItem('user') || '{}')
-    return u.role || '管理员'
-  } catch { return '管理员' }
-})
-
-/** 头像 URL（使用 DiceBear Avataaars 生成随机头像） */
-const avatarUrl = computed(() => {
-  const name = userName.value
-  return `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(name)}`
-})
-
-/** 退出登录 */
-function handleLogout() {
-  localStorage.removeItem('token')
-  localStorage.removeItem('user')
-  router.push('/login')
-}
+// 触发菜单加载
+menuStore.fetchMenuTree()
 </script>
 
 <style scoped>
 /* ===== 侧边栏容器 ===== */
 .sidebar {
-  width: 256px;
+  width: 220px;
   min-height: 100vh;
-  background: #ffffff;
-  border-right: 1px solid #e5e7eb;
+  background: #fafbfc;
+  border-right: 1px solid #e8eaed;
   display: flex;
   flex-direction: column;
   padding: 20px 12px;
@@ -128,7 +58,7 @@ function handleLogout() {
 
 /* 收起状态 */
 .sidebar--collapsed {
-  width: 80px;
+  width: 64px;
   padding: 20px 8px;
 }
 
@@ -144,8 +74,8 @@ function handleLogout() {
 .sidebar__brand-icon {
   width: 40px;
   height: 40px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  border-radius: 8px;
+  background: linear-gradient(135deg, #646cff, #7c3aed);
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -176,31 +106,6 @@ function handleLogout() {
   margin-top: 1px;
 }
 
-/* ===== 折叠切换按钮 ===== */
-.sidebar__toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  border: 1px solid #e5e7eb;
-  background: #ffffff;
-  color: #9ca3af;
-  cursor: pointer;
-  margin: 0 0 16px 12px;
-  transition: all 150ms ease;
-}
-
-.sidebar--collapsed .sidebar__toggle {
-  margin: 0 auto 16px;
-}
-
-.sidebar__toggle:hover {
-  background: #f3f4f6;
-  color: #6b7280;
-}
-
 /* ===== 导航菜单 ===== */
 .sidebar__nav {
   flex: 1;
@@ -215,9 +120,9 @@ function handleLogout() {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  color: #6b7280;
+  padding: 10px 16px;
+  border-radius: 8px;
+  color: #595959;
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
@@ -228,88 +133,24 @@ function handleLogout() {
 
 .sidebar--collapsed .sidebar__nav-item {
   justify-content: center;
-  padding: 12px;
+  padding: 10px;
 }
 
 .sidebar__nav-item:hover {
-  background: #f3f4f6;
-  color: #374151;
+  background: #f5f5ff;
+  color: #4c4fbf;
 }
 
-/* 激活态 */
+/* 激活态：左侧描边 + 浅色底（Soybean Admin 风格） */
 .sidebar__nav-item--active,
 .sidebar__nav-item--active:hover {
-  background: #2563eb;
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+  background: #f0f0ff;
+  color: #646cff;
+  box-shadow: inset 3px 0 0 #646cff;
+  font-weight: 600;
 }
 
 .sidebar__nav-label {
   transition: opacity 300ms ease;
-}
-
-/* ===== 底部用户区 ===== */
-.sidebar__user {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px;
-  margin-top: auto;
-  border-top: 1px solid #f3f4f6;
-}
-
-.sidebar--collapsed .sidebar__user {
-  justify-content: center;
-}
-
-.sidebar__avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 2px solid #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  flex-shrink: 0;
-}
-
-.sidebar__user-info {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  flex: 1;
-}
-
-.sidebar__user-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: #111827;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sidebar__user-role {
-  font-size: 11px;
-  color: #9ca3af;
-  white-space: nowrap;
-}
-
-.sidebar__logout {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  border: none;
-  background: transparent;
-  color: #9ca3af;
-  cursor: pointer;
-  transition: all 150ms ease;
-  flex-shrink: 0;
-}
-
-.sidebar__logout:hover {
-  background: #fef2f2;
-  color: #ef4444;
 }
 </style>
