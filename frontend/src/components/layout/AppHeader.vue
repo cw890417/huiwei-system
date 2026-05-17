@@ -1,28 +1,31 @@
 <!--
   AppHeader.vue - 顶部导航栏组件
-  参考 reliant-inventory-pro 设计：
-  - h-16 (64px) 白色背景 底边线
-  - 左侧：页面标题
-  - 右侧：通知图标 + 用户下拉菜单
+
+  左侧：[折叠按钮] + 面包屑导航
+  右侧：通知图标 + 用户下拉菜单
 -->
 <template>
   <header class="app-header">
-    <!-- 左侧：页面标题 -->
+    <!-- 左侧：折叠按钮 + 面包屑 -->
     <div class="app-header__left">
-      <h1 class="app-header__title">{{ pageTitle }}</h1>
+      <button class="app-header__fold-btn" :title="foldTitle" @click="appStore.toggleSidebar()">
+        <el-icon :size="18">
+          <Fold v-if="!appStore.sidebarCollapsed" />
+          <Expand v-else />
+        </el-icon>
+      </button>
+      <AppBreadcrumb />
     </div>
 
-    <!-- 右侧：操作图标 + 用户 -->
+    <!-- 右侧：通知 + 用户 -->
     <div class="app-header__right">
-      <!-- 通知铃铛图标 -->
       <button class="app-header__icon-btn" title="通知">
         <el-icon :size="20"><Bell /></el-icon>
       </button>
 
-      <!-- 用户下拉菜单 -->
       <el-dropdown trigger="click" @command="handleCommand">
         <button class="app-header__user-btn">
-          <img class="app-header__avatar" :src="avatarUrl" alt="用户头像" />
+          <el-icon :size="20"><User /></el-icon>
           <span class="app-header__username">{{ userName }}</span>
           <el-icon :size="16" class="app-header__chevron"><ArrowDown /></el-icon>
         </button>
@@ -45,35 +48,17 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
+import { useAppStore } from '@/stores/app'
+import AppBreadcrumb from './AppBreadcrumb.vue'
 
-const route = useRoute()
 const router = useRouter()
+const appStore = useAppStore()
 
-/**
- * 页面标题映射表
- * 根据当前路由名称显示对应的中文页面标题
- */
-const titleMap: Record<string, string> = {
-  Dashboard: '工作台',
-  Inventory: '库存管理',
-  Leaders: '团长信息',
-  Orders: '订单处理',
-  Products: '商品管理',
-  Packing: '打包清单',
-  Shipping: '物流配送',
-  Finance: '财务中心',
-  History: '历史查询',
-  AfterSales: '售后管理',
-  Dict: '码值管理'
-}
+const foldTitle = computed(() =>
+  appStore.sidebarCollapsed ? '展开菜单' : '收起菜单'
+)
 
-/** 当前页面标题 */
-const pageTitle = computed(() => {
-  return titleMap[route.name as string] || '回为数据'
-})
-
-/** 从 localStorage 获取用户名 */
 const userName = computed(() => {
   try {
     const u = JSON.parse(localStorage.getItem('user') || '{}')
@@ -81,19 +66,11 @@ const userName = computed(() => {
   } catch { return '管理员' }
 })
 
-/** DiceBear 头像 */
-const avatarUrl = computed(() => {
-  return `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(userName.value)}`
-})
-
-/** 下拉菜单命令处理 */
 function handleCommand(cmd: string) {
   if (cmd === 'logout') {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     router.push('/login')
-  } else if (cmd === 'profile') {
-    // 个人信息暂未实现
   }
 }
 </script>
@@ -101,21 +78,43 @@ function handleCommand(cmd: string) {
 <style scoped>
 /* ===== 顶栏容器 ===== */
 .app-header {
-  height: 64px;
-  background: #ffffff;
-  border-bottom: 1px solid #e5e7eb;
+  height: 56px;
+  background: #fafbfc;
+  border-bottom: 1px solid #e8eaed;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 32px;
+  padding: 0 24px;
   flex-shrink: 0;
 }
 
-/* ===== 左侧标题 ===== */
-.app-header__title {
-  font-size: 18px;
-  font-weight: 600;
-  color: #111827;
+/* ===== 左侧：折叠按钮 + 面包屑 ===== */
+.app-header__left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.app-header__fold-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #e8eaed;
+  background: #fafbfc;
+  color: #9ca3af;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 150ms ease;
+}
+
+.app-header__fold-btn:hover {
+  background: #f3f4f6;
+  color: #6b7280;
 }
 
 /* ===== 右侧操作区 ===== */
@@ -130,9 +129,9 @@ function handleCommand(cmd: string) {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
   border: none;
   background: transparent;
   color: #6b7280;
@@ -141,8 +140,8 @@ function handleCommand(cmd: string) {
 }
 
 .app-header__icon-btn:hover {
-  background: #f3f4f6;
-  color: #2563eb;
+  background: #f0f0ff;
+  color: #646cff;
 }
 
 /* 用户按钮 */
@@ -151,7 +150,7 @@ function handleCommand(cmd: string) {
   align-items: center;
   gap: 8px;
   padding: 4px 12px 4px 4px;
-  border-radius: 9999px;
+  border-radius: 8px;
   border: none;
   background: transparent;
   cursor: pointer;
@@ -159,14 +158,7 @@ function handleCommand(cmd: string) {
 }
 
 .app-header__user-btn:hover {
-  background: #f3f4f6;
-}
-
-/* 用户头像 */
-.app-header__avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
+  background: #f0f0ff;
 }
 
 /* 用户名 */

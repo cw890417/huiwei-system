@@ -32,14 +32,15 @@
 <script setup lang="ts">
 import type { MenuNode } from '@/types/menu'
 
-defineProps<{
+const props = defineProps<{
   item: MenuNode
   collapsed: boolean
   currentPath: string
 }>()
 
 function isActive(path: string) {
-  return window.location.hash === '#' + path ||
-    (path !== '/dashboard' && window.location.hash.startsWith('#' + path))
+  // 精确匹配，或非首页时前缀匹配（避免 /dashboard 匹配所有路径）
+  return props.currentPath === path ||
+    (path !== '/dashboard' && props.currentPath.startsWith(path + '/'))
 }
 </script>

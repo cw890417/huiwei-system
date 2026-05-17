@@ -86,21 +86,22 @@ CREATE TABLE menus (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='菜单定义表';
 
 -- 菜单预置数据
-INSERT INTO menus (id, name, path, icon, module, sort_order) VALUES
-(1, '工作台',  '/dashboard',  'DataAnalysis', 'dashboard',  1),
-(2, '库存管理', '/inventory',  'Box',          'inventory',  2),
-(3, '团长信息', '/leaders',    'User',         'leaders',    3),
-(4, '订单处理', '/orders',     'ShoppingCart', 'orders',     4),
-(5, '商品管理', '/products',   'PriceTag',     'products',   5),
-(6, '打包清单', '/packing',    'Document',     'packing',    6),
-(7, '物流配送', '/shipping',   'Van',          'shipping',   7),
-(8, '财务中心', '/finance',    'Money',        'finance',    8),
-(9, '历史查询', '/history',    'Clock',        'history',    9),
-(10,'售后管理', '/aftersales', 'Warning',      'aftersales', 10),
-(11,'码值管理', '/dict',       'Setting',      'dict',       11),
-(12,'用户管理', '/users',      'UserFilled',   NULL,         12),
-(13,'角色管理', '/roles',      'Avatar',       NULL,         13),
-(14,'公司管理', '/tenants',    'OfficeBuilding', NULL,       14);
+INSERT INTO menus (id, parent_id, name, path, icon, module, sort_order) VALUES
+(1,  NULL, '工作台',   '/dashboard',       'DataAnalysis',  'dashboard',  1),
+(2,  NULL, '库存管理', '/inventory',       'Box',           'inventory',  2),
+(3,  NULL, '团长信息', '/leaders',         'User',          'leaders',    3),
+(4,  NULL, '订单处理', '/orders',          'ShoppingCart',  'orders',     4),
+(5,  NULL, '商品管理', '/products',        'PriceTag',      'products',   5),
+(6,  NULL, '打包清单', '/packing',         'Document',      'packing',    6),
+(7,  NULL, '物流配送', '/shipping',        'Van',           'shipping',   7),
+(8,  NULL, '财务中心', '/finance',         'Money',         'finance',    8),
+(9,  NULL, '历史查询', '/history',         'Clock',         'history',    9),
+(10, NULL, '售后管理', '/aftersales',      'Warning',       'aftersales', 10),
+(15, NULL, '系统管理',  NULL,              'Setting',       NULL,         11),
+(14, 15,   '公司管理', '/system/tenants',  'OfficeBuilding', NULL,        1),
+(12, 15,   '用户管理', '/system/users',    'UserFilled',    NULL,         2),
+(13, 15,   '角色管理', '/system/roles',    'Avatar',        NULL,         3),
+(11, 15,   '码值管理', '/system/dict',     'Setting',       'dict',       4);
 
 -- 操作日志表
 CREATE TABLE operation_logs (
