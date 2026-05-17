@@ -72,10 +72,10 @@ const routes: RouteRecordRaw[] = [
       { path: 'finance', name: 'Finance', component: () => import('@/views/FinanceView.vue') },
       { path: 'history', name: 'History', component: () => import('@/views/HistoryView.vue') },
       { path: 'aftersales', name: 'AfterSales', component: () => import('@/views/AfterSalesView.vue') },
-      { path: 'dict', name: 'Dict', component: () => import('@/views/DictView.vue') },
-      { path: 'tenants', name: 'Tenants', component: () => import('@/views/system/TenantView.vue') },
-      { path: 'users', name: 'Users', component: () => import('@/views/system/UserView.vue') },
-      { path: 'roles', name: 'Roles', component: () => import('@/views/system/RoleView.vue') }
+      { path: 'system/dict', name: 'Dict', component: () => import('@/views/DictView.vue') },
+      { path: 'system/tenants', name: 'Tenants', component: () => import('@/views/system/TenantView.vue') },
+      { path: 'system/users', name: 'Users', component: () => import('@/views/system/UserView.vue') },
+      { path: 'system/roles', name: 'Roles', component: () => import('@/views/system/RoleView.vue') }
     ]
   }
 ]
