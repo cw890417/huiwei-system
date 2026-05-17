@@ -1,30 +1,39 @@
 <!--
   AppLayout.vue - 应用整体布局组件
-  参考 reliant-inventory-pro 设计：
-  - 全屏高度 flex 行：可折叠侧边栏 + 右侧（顶栏 + 内容区）
-  - 侧边栏可折叠（256px ↔ 80px），过渡动画
-  - 顶栏 64px 白色底边线
-  - 内容区 p-8 overflow-y-auto
+
+  布局结构：
+  ┌──────────┬─────────────────────────┐
+  │ Sidebar  │  Header (折叠+面包屑+用户) │
+  │          ├─────────────────────────│
+  │          │  TabBar (多标签栏)        │
+  │          ├─────────────────────────│
+  │          │  Content (keep-alive)    │
+  └──────────┴─────────────────────────┘
 -->
 <template>
   <div class="app-layout">
-    <!-- 左侧可折叠导航栏 -->
     <AppSidebar />
-    <!-- 右侧区域：顶栏 + 内容 -->
     <div class="app-layout__right">
-      <!-- 顶部栏 -->
       <AppHeader />
-      <!-- 主内容区 -->
+      <AppTabBar />
       <main class="app-layout__content">
-        <router-view />
+        <router-view v-slot="{ Component }">
+          <keep-alive :include="tabStore.cachedViewNames()">
+            <component :is="Component" />
+          </keep-alive>
+        </router-view>
       </main>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useTabStore } from '@/stores/tabs'
 import AppSidebar from './AppSidebar.vue'
 import AppHeader from './AppHeader.vue'
+import AppTabBar from './AppTabBar.vue'
+
+const tabStore = useTabStore()
 </script>
 
 <style scoped>
@@ -32,7 +41,7 @@ import AppHeader from './AppHeader.vue'
 .app-layout {
   display: flex;
   height: 100vh;
-  background: #f7f9fb;
+  background: #f0f2f5;
 }
 
 /* 右侧区域：flex 列布局 */
@@ -43,10 +52,28 @@ import AppHeader from './AppHeader.vue'
   min-width: 0;
 }
 
-/* 主内容区：可滚动，统一内边距 */
+/* 主内容区：flex 列，约束子页面高度，滚动由内部 card 接管 */
 .app-layout__content {
   flex: 1;
-  overflow-y: auto;
-  padding: 32px;
+  overflow: hidden;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 页面切换过渡动画 */
+.page-fade-enter-active,
+.page-fade-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.page-fade-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.page-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
 }
 </style>
