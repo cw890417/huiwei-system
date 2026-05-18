@@ -36,9 +36,11 @@
         @contextmenu.prevent="onContextMenu($event, tab)"
       >
         <!-- 首页图标 -->
-        <el-icon v-if="tabStore.isHome(tab.path)" :size="14"><HomeFilled /></el-icon>
+        <el-icon v-if="tabStore.isHome(tab.path)" :size="15"><HomeFilled /></el-icon>
+        <!-- 菜单图标（非首页） -->
+        <el-icon v-else-if="tab.icon" :size="15"><component :is="tab.icon" /></el-icon>
         <!-- 固定图标 -->
-        <el-icon v-else-if="tabStore.isPinned(tab.path)" :size="12" class="tab-bar__pin-icon"><PushpinFilled /></el-icon>
+        <el-icon v-if="!tabStore.isHome(tab.path) && tabStore.isPinned(tab.path)" :size="11" class="tab-bar__pin-icon"><StarFilled /></el-icon>
         <!-- 标签标题 -->
         <span class="tab-bar__title">{{ tab.title }}</span>
         <!-- 关闭按钮（首页和固定标签不显示） -->
@@ -96,7 +98,7 @@ import { ref, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTabStore } from '@/stores/tabs'
 import { useMenuStore } from '@/stores/menu'
-import { findBreadcrumb } from '@/utils/menu'
+import { findBreadcrumb, findMenuIcon } from '@/utils/menu'
 
 const route = useRoute()
 const router = useRouter()
@@ -176,11 +178,12 @@ function switchTab(path: string) {
   router.push(path)
 }
 
-/** 从菜单树获取面包屑链，拼接为标签标题 */
-function getTabTitle(path: string): string {
+/** 从菜单树获取面包屑链，拼接为标签标题，同时返回图标 */
+function getTabInfo(path: string): { title: string; icon?: string } {
   const crumbs = findBreadcrumb(menuStore.menuTree, path)
-  if (crumbs.length === 0) return path
-  return crumbs.map(c => c.name).join(' / ')
+  const title = crumbs.length > 0 ? crumbs[crumbs.length - 1].name : path
+  const icon = findMenuIcon(menuStore.menuTree, path)
+  return { title, icon }
 }
 
 // ===== 路由变化自动打开标签 =====
@@ -189,8 +192,8 @@ watch(
   () => route.path,
   (path) => {
     if (path && path !== '/') {
-      const title = getTabTitle(path)
-      tabStore.openTab(path, title)
+      const { title, icon } = getTabInfo(path)
+      tabStore.openTab(path, title, icon)
     }
     nextTick(updateScrollState)
   },
@@ -220,7 +223,7 @@ watch(() => tabStore.activeTab, (path) => {
 
 <style scoped>
 .tab-bar {
-  height: 36px;
+  height: 40px;
   background: #fafbfc;
   border-bottom: 1px solid #e8eaed;
   display: flex;
@@ -231,8 +234,8 @@ watch(() => tabStore.activeTab, (path) => {
 }
 
 .tab-bar__arrow {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 4px;
   border: 1px solid #e8eaed;
   background: #fff;
@@ -268,19 +271,19 @@ watch(() => tabStore.activeTab, (path) => {
 .tab-bar__tab {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 8px 4px 10px;
+  gap: 5px;
+  padding: 5px 10px 5px 12px;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: 13px;
   color: #6b7280;
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
   border: 1px solid transparent;
   transition: all 0.15s;
-  height: 28px;
+  height: 32px;
   flex-shrink: 0;
-  max-width: 160px;
+  max-width: 180px;
 }
 
 .tab-bar__tab:hover {
@@ -308,8 +311,8 @@ watch(() => tabStore.activeTab, (path) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 3px;
   border: none;
   background: transparent;

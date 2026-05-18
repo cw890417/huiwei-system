@@ -1,53 +1,51 @@
 <!--
   TenantView.vue - 公司管理页面
   功能：公司（租户）的增删改查，创建时可同时设置管理员账号。
-  采用卡片+表格+弹窗的标准管理模式。
+  采用 SearchCard + DataTable 统一模板。
 -->
 <template>
-  <div class="page-content">
-    <!-- 工具栏卡片：搜索 + 操作按钮 -->
-    <div class="card">
-      <div class="card-header">
-        <div class="filters">
-          <el-input v-model="keyword" placeholder="搜索公司名" clearable style="width: 200px" @keyup.enter="search" />
-          <el-button type="primary" @click="search">查询</el-button>
-        </div>
-        <div class="actions">
-          <el-button type="primary" @click="openDialog()">添加公司</el-button>
-        </div>
-      </div>
-    </div>
+  <div class="page-content page-split">
+    <!-- 可折叠搜索卡片 -->
+    <SearchCard v-model:collapsed="searchCollapsed" @search="search" @reset="resetSearch">
+      <el-input v-model="keyword" placeholder="搜索公司名" clearable style="width: 200px" @keyup.enter="search" />
+    </SearchCard>
 
-    <!-- 表格卡片 -->
-    <div class="card card--table">
-      <el-table :data="store.tenants" v-loading="store.loading">
-        <el-table-column prop="id" label="ID" width="60" />
-        <el-table-column prop="name" label="公司名称" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="contactName" label="联系人" min-width="100" />
-        <el-table-column prop="contactPhone" label="联系电话" min-width="120" />
-        <el-table-column prop="expiredAt" label="到期时间" min-width="160" />
-        <el-table-column prop="status" label="状态" width="80" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-              {{ row.status === 1 ? '启用' : '禁用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="160" align="center" fixed="right">
-          <template #default="{ row }">
-            <el-button size="small" @click="openDialog(row)">编辑</el-button>
-            <el-button size="small" type="danger" @click="handleDelete(row)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+    <!-- 统一数据表格 -->
+    <DataTable
+      title="公司列表"
+      :data="store.tenants"
+      :loading="store.loading"
+      :total="store.total"
+      v-model:page="page"
+      v-model:size="size"
+      @refresh="fetchData"
+      @page-change="fetchData"
+    >
+      <template #actions>
+        <el-button type="primary" @click="openDialog()">添加公司</el-button>
+      </template>
 
-      <!-- 分页 -->
-      <el-pagination
-        v-model:current-page="page" v-model:page-size="size"
-        :total="store.total" layout="total, sizes, prev, pager, next"
-        :page-sizes="[10, 20, 50]" @change="fetchData"
-      />
-    </div>
+      <el-table-column prop="id" label="ID" width="70" align="center" sortable />
+      <el-table-column prop="name" label="公司名称" min-width="150" align="center" show-overflow-tooltip sortable />
+      <el-table-column prop="contactName" label="联系人" min-width="100" align="center" sortable />
+      <el-table-column prop="contactPhone" label="联系电话" min-width="120" align="center" sortable />
+      <el-table-column prop="expiredAt" label="到期时间" min-width="160" align="center" :formatter="formatDateTime" sortable />
+      <el-table-column prop="status" label="状态" width="80" align="center" sortable>
+        <template #default="{ row }">
+          <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
+            {{ row.status === 1 ? '启用' : '禁用' }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" width="200" align="center" fixed="right">
+        <template #default="{ row }">
+          <el-button size="small" @click="openDialog(row)">编辑</el-button>
+          <el-button size="small" :type="row.status === 1 ? 'warning' : 'success'" @click="handleToggleStatus(row)">
+            {{ row.status === 1 ? '停用' : '启用' }}
+          </el-button>
+        </template>
+      </el-table-column>
+    </DataTable>
 
     <!-- 添加/编辑弹窗 -->
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑公司' : '添加公司'" width="550px" @close="resetForm">
@@ -91,16 +89,22 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, onActivated } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useTenantStore } from '@/stores/tenant'
+import { formatDateTime } from '@/utils/format'
+import SearchCard from '@/components/common/SearchCard.vue'
+import DataTable from '@/components/common/DataTable.vue'
 import type { Tenant } from '@/types/tenant'
+
+defineOptions({ name: 'Tenants' })
 
 const store = useTenantStore()
 const keyword = ref('')
 const page = ref(1)
 const size = ref(20)
 const dialogVisible = ref(false)
+const searchCollapsed = ref(false)
 
 /** 表单默认值 */
 const defaultForm = {
@@ -119,6 +123,13 @@ function fetchData() {
 
 /** 搜索（重置到第一页） */
 function search() { page.value = 1; fetchData() }
+
+/** 重置搜索条件 */
+function resetSearch() {
+  keyword.value = ''
+  page.value = 1
+  fetchData()
+}
 
 /** 打开添加/编辑弹窗 */
 function openDialog(tenant?: Tenant) {
@@ -148,7 +159,6 @@ async function handleSave() {
       contactPhone: form.contactPhone, expiredAt: form.expiredAt,
       status: form.statusBool ? 1 : 0
     }
-    // 新建时携带管理员信息
     if (!form.id) {
       payload.adminUsername = form.adminUsername
       payload.adminPassword = form.adminPassword
@@ -163,17 +173,24 @@ async function handleSave() {
   }
 }
 
-/** 删除公司（级联删除用户和角色） */
-async function handleDelete(row: Tenant) {
-  await ElMessageBox.confirm('确定删除该公司？将同时删除其所有用户和角色', '确认', { type: 'warning' })
+/** 切换公司启用/停用状态 */
+async function handleToggleStatus(row: Tenant) {
+  const newStatus = row.status === 1 ? 0 : 1
+  const action = newStatus === 0 ? '停用' : '启用'
+  await ElMessageBox.confirm(`确定${action}公司「${row.name}」吗？`, '确认', { type: 'warning' })
   try {
-    await store.remove(row.id!)
-    ElMessage.success('已删除')
+    await store.save({ status: newStatus }, row.id)
+    ElMessage.success(`已${action}`)
     fetchData()
   } catch {
-    ElMessage.error('删除失败')
+    ElMessage.error(`${action}失败`)
   }
 }
 
 onMounted(() => fetchData())
+
+/** keep-alive 激活时刷新数据 */
+onActivated(() => {
+  fetchData()
+})
 </script>

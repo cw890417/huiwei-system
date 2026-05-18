@@ -5,58 +5,57 @@
 -->
 <template>
   <div class="page-content page-split">
-    <div class="card">
-      <div class="card-header">
-        <div class="filters">
-          <el-input v-model="keyword" placeholder="搜索团长名" clearable style="width: 200px" @keyup.enter="search" />
-          <el-select v-model="deliveryType" placeholder="配送方式" clearable style="width: 140px" @change="search">
-            <el-option v-for="d in deliveryTypeOptions" :key="d.dictValue" :label="d.dictLabel" :value="d.dictValue" />
-          </el-select>
-          <el-button type="primary" @click="search">查询</el-button>
-        </div>
-        <div class="actions">
-          <el-upload :before-upload="handleImport" :show-file-list="false" accept=".xlsx">
-            <el-button>导入Excel</el-button>
-          </el-upload>
-          <el-button @click="handleExport">导出excel</el-button>
-          <el-button type="danger" :disabled="selectedIds.length === 0" @click="handleBatchDelete">
-            批量删除{{ selectedIds.length > 0 ? ` (${selectedIds.length})` : '' }}
-          </el-button>
-          <el-button type="primary" @click="openDialog()">添加团长</el-button>
-        </div>
-      </div>
-    </div>
+    <!-- 可折叠搜索卡片 -->
+    <SearchCard v-model:collapsed="searchCollapsed" @search="search" @reset="resetSearch">
+      <el-input v-model="keyword" placeholder="搜索团长名" clearable style="width: 200px" @keyup.enter="search" />
+      <el-select v-model="deliveryType" placeholder="配送方式" clearable style="width: 140px">
+        <el-option v-for="d in deliveryTypeOptions" :key="d.dictValue" :label="d.dictLabel" :value="d.dictValue" />
+      </el-select>
+    </SearchCard>
 
-    <div class="card card--table">
-      <el-table :data="store.leaders" v-loading="store.loading" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="50" />
-        <el-table-column prop="name" label="团长姓名" min-width="100" show-overflow-tooltip />
-        <el-table-column prop="wxName" label="微信名" min-width="100" show-overflow-tooltip />
-        <el-table-column prop="phone" label="电话" min-width="110" show-overflow-tooltip />
-        <el-table-column prop="deliveryType" label="配送方式" min-width="90" align="center">
-          <template #default="{ row }">
-            <el-tag :type="deliveryTagType(row.deliveryType)">{{ row.deliveryType }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="address" label="地址" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="deliveryFee" label="配送费" min-width="80" align="center" show-overflow-tooltip />
-        <el-table-column label="操作" width="180" align="center" fixed="right">
-          <template #default="{ row }">
-            <el-button size="small" @click="openDialog(row)">编辑</el-button>
-            <el-button size="small" type="danger" @click="handleDelete(row)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+    <!-- 统一数据表格 -->
+    <DataTable
+      title="团长列表"
+      :data="store.leaders"
+      :loading="store.loading"
+      :total="store.total"
+      v-model:page="page"
+      v-model:size="size"
+      v-model:column-visible="columnVisible"
+      :columns="columnConfig"
+      @refresh="fetchData"
+      @page-change="fetchData"
+      @selection-change="handleSelectionChange"
+    >
+      <template #actions>
+        <el-upload :before-upload="handleImport" :show-file-list="false" accept=".xlsx">
+          <el-button>导入Excel</el-button>
+        </el-upload>
+        <el-button @click="handleExport">导出excel</el-button>
+        <el-button type="danger" :disabled="selectedIds.length === 0" @click="handleBatchDelete">
+          批量删除{{ selectedIds.length > 0 ? ` (${selectedIds.length})` : '' }}
+        </el-button>
+        <el-button type="primary" @click="openDialog()">添加团长</el-button>
+      </template>
 
-      <el-pagination
-        v-model:current-page="page"
-        v-model:page-size="size"
-        :total="store.total"
-        layout="total, sizes, prev, pager, next"
-        :page-sizes="[10, 20, 50]"
-        @change="fetchData"
-      />
-    </div>
+      <el-table-column type="selection" width="50" />
+      <el-table-column v-if="(columnVisible['name'] ?? true)" prop="name" label="团长姓名" min-width="100" align="center" show-overflow-tooltip sortable />
+      <el-table-column v-if="(columnVisible['wxName'] ?? true)" prop="wxName" label="微信名" min-width="100" align="center" show-overflow-tooltip sortable />
+      <el-table-column v-if="(columnVisible['phone'] ?? true)" prop="phone" label="电话" min-width="110" align="center" show-overflow-tooltip sortable />
+      <el-table-column v-if="(columnVisible['deliveryType'] ?? true)" prop="deliveryType" label="配送方式" min-width="90" align="center" sortable>
+        <template #default="{ row }">
+          <el-tag :type="deliveryTagType(row.deliveryType)">{{ row.deliveryType }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column v-if="(columnVisible['address'] ?? true)" prop="address" label="地址" min-width="200" align="center" show-overflow-tooltip sortable />
+      <el-table-column v-if="(columnVisible['deliveryFee'] ?? true)" prop="deliveryFee" label="配送费" min-width="100" align="right" class-name="col-money" :formatter="formatMoney" sortable />
+      <el-table-column label="操作" width="180" align="center">
+        <template #default="{ row }">
+          <el-button size="small" @click="openDialog(row)">编辑</el-button>
+          <el-button size="small" type="danger" @click="handleDelete(row)">删除</el-button>
+        </template>
+      </el-table-column>
+    </DataTable>
 
     <!-- 添加/编辑团长弹窗：根据 form.id 是否存在判断是新增还是编辑模式 -->
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑团长' : '添加团长'" width="600px" @close="resetForm">
@@ -99,8 +98,12 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useLeaderStore } from '@/stores/leader'
-import type { Leader } from '@/types/leader'
 import { dictApi } from '@/api/dict'
+import { formatMoney } from '@/utils/format'
+import SearchCard from '@/components/common/SearchCard.vue'
+import DataTable from '@/components/common/DataTable.vue'
+import type { ColumnConfig } from '@/components/common/ColumnSettings.vue'
+import type { Leader } from '@/types/leader'
 import type { SysDict } from '@/types/dict'
 
 // ========== 状态管理 ==========
@@ -135,6 +138,9 @@ const selectedIds = ref<number[]>([])
 /** 添加/编辑弹窗的显示状态 */
 const dialogVisible = ref(false)
 
+/** 搜索卡片折叠状态 */
+const searchCollapsed = ref(false)
+
 // ========== 表单相关 ==========
 
 /**
@@ -156,6 +162,19 @@ const form = ref<Leader>({ ...defaultForm })
 function resetForm() {
   form.value = { ...defaultForm }
 }
+
+/** 列可见性状态 */
+const columnVisible = ref<Record<string, boolean>>({})
+
+/** 列配置：用于列可见性管理 */
+const columnConfig: ColumnConfig[] = [
+  { key: 'name', label: '团长姓名', required: true },
+  { key: 'wxName', label: '微信名' },
+  { key: 'phone', label: '电话' },
+  { key: 'deliveryType', label: '配送方式' },
+  { key: 'address', label: '地址' },
+  { key: 'deliveryFee', label: '配送费' }
+]
 
 // ========== 工具函数 ==========
 
@@ -192,6 +211,14 @@ function fetchData() {
  * 确保筛选条件变更后从第一页开始展示
  */
 function search() { page.value = 1; fetchData() }
+
+/** 重置搜索条件 */
+function resetSearch() {
+  keyword.value = ''
+  deliveryType.value = ''
+  page.value = 1
+  fetchData()
+}
 
 // ========== 弹窗操作 ==========
 

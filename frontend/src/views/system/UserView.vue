@@ -1,60 +1,53 @@
 <!--
   UserView.vue - 用户管理页面
-  功能：用户的增删改查，支持按公司筛选、批量删除、
+  功能：用户的增删改查，支持按公司筛选、
   角色/公司下拉选择。平台管理员可看到所有公司的用户。
 -->
 <template>
-  <div class="page-content">
-    <!-- 工具栏卡片 -->
-    <div class="card">
-      <div class="card-header">
-        <div class="filters">
-          <el-input v-model="keyword" placeholder="搜索用户名/姓名" clearable style="width: 220px" @keyup.enter="search" />
-          <!-- 平台管理员可见的公司筛选下拉 -->
-          <el-select v-if="isPlatformAdmin" v-model="filterTenantId" placeholder="所属公司" clearable style="width: 180px" @change="search">
-            <el-option v-for="t in tenantOptions" :key="t.id" :label="t.name" :value="t.id" />
-          </el-select>
-          <el-button type="primary" @click="search">查询</el-button>
-        </div>
-        <div class="actions">
-          <el-button type="danger" :disabled="selectedIds.length === 0" @click="handleBatchDelete">
-            批量删除{{ selectedIds.length > 0 ? ` (${selectedIds.length})` : '' }}
+  <div class="page-content page-split">
+    <!-- 可折叠搜索卡片 -->
+    <SearchCard v-model:collapsed="searchCollapsed" @search="search" @reset="resetSearch">
+      <el-input v-model="keyword" placeholder="搜索用户名/姓名" clearable style="width: 220px" @keyup.enter="search" />
+      <el-select v-if="isPlatformAdmin" v-model="filterTenantId" placeholder="所属公司" clearable style="width: 180px" @change="search">
+        <el-option v-for="t in tenantOptions" :key="t.id" :label="t.name" :value="t.id" />
+      </el-select>
+    </SearchCard>
+
+    <!-- 统一数据表格 -->
+    <DataTable
+      title="用户列表"
+      :data="store.users"
+      :loading="store.loading"
+      :total="store.total"
+      v-model:page="page"
+      v-model:size="size"
+      @refresh="fetchData"
+      @page-change="fetchData"
+    >
+      <template #actions>
+        <el-button type="primary" @click="openDialog()">添加用户</el-button>
+      </template>
+
+      <el-table-column prop="username" label="用户名" min-width="120" align="center" show-overflow-tooltip sortable />
+      <el-table-column prop="realName" label="姓名" min-width="100" align="center" sortable />
+      <el-table-column prop="role" label="角色" min-width="100" align="center" sortable />
+      <el-table-column prop="expiredAt" label="到期时间" min-width="160" align="center" :formatter="formatDateTime" sortable />
+      <el-table-column prop="status" label="状态" width="80" align="center" sortable>
+        <template #default="{ row }">
+          <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
+            {{ row.status === 1 ? '启用' : '禁用' }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" width="200" align="center" fixed="right">
+        <template #default="{ row }">
+          <el-button size="small" @click="openDialog(row)">编辑</el-button>
+          <el-button size="small" :type="row.status === 1 ? 'warning' : 'success'" @click="handleToggleStatus(row)">
+            {{ row.status === 1 ? '停用' : '启用' }}
           </el-button>
-          <el-button type="primary" @click="openDialog()">添加用户</el-button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 表格卡片 -->
-    <div class="card card--table">
-      <el-table :data="store.users" v-loading="store.loading" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="50" />
-        <el-table-column prop="username" label="用户名" min-width="120" show-overflow-tooltip />
-        <el-table-column prop="realName" label="姓名" min-width="100" />
-        <el-table-column prop="role" label="角色" min-width="100" />
-        <el-table-column prop="expiredAt" label="到期时间" min-width="160" />
-        <el-table-column prop="status" label="状态" width="80" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-              {{ row.status === 1 ? '启用' : '禁用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="160" align="center" fixed="right">
-          <template #default="{ row }">
-            <el-button size="small" @click="openDialog(row)">编辑</el-button>
-            <el-button size="small" type="danger" @click="handleDelete(row)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <!-- 分页 -->
-      <el-pagination
-        v-model:current-page="page" v-model:page-size="size"
-        :total="store.total" layout="total, sizes, prev, pager, next"
-        :page-sizes="[10, 20, 50]" @change="fetchData"
-      />
-    </div>
+        </template>
+      </el-table-column>
+    </DataTable>
 
     <!-- 添加/编辑弹窗 -->
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑用户' : '添加用户'" width="500px" @close="resetForm">
@@ -68,7 +61,6 @@
         <el-form-item label="姓名" required>
           <el-input v-model="form.realName" />
         </el-form-item>
-        <!-- 平台管理员可分配公司 -->
         <el-form-item v-if="isPlatformAdmin" label="所属公司">
           <el-select v-model="form.tenantId" clearable style="width:100%">
             <el-option v-for="t in tenantOptions" :key="t.id" :label="t.name" :value="t.id" />
@@ -95,24 +87,29 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onActivated } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { tenantApi } from '@/api/tenant'
 import { roleApi } from '@/api/role'
+import { formatDateTime } from '@/utils/format'
+import SearchCard from '@/components/common/SearchCard.vue'
+import DataTable from '@/components/common/DataTable.vue'
 import type { User } from '@/types/user'
 import type { Tenant } from '@/types/tenant'
 import type { Role } from '@/types/role'
+
+defineOptions({ name: 'Users' })
 
 const store = useUserStore()
 const keyword = ref('')
 const filterTenantId = ref<number | undefined>()
 const page = ref(1)
 const size = ref(20)
-const selectedIds = ref<number[]>([])
 const dialogVisible = ref(false)
 const tenantOptions = ref<Tenant[]>([])
 const roleOptions = ref<Role[]>([])
+const searchCollapsed = ref(false)
 
 /** 判断当前用户是否为平台管理员（role === 'admin'） */
 const isPlatformAdmin = computed(() => {
@@ -140,9 +137,26 @@ function fetchData() {
 /** 搜索（重置到第一页） */
 function search() { page.value = 1; fetchData() }
 
-/** 表格多选变化 */
-function handleSelectionChange(selection: User[]) {
-  selectedIds.value = selection.map(r => r.id!)
+/** 重置搜索条件 */
+function resetSearch() {
+  keyword.value = ''
+  filterTenantId.value = undefined
+  page.value = 1
+  fetchData()
+}
+
+/** 切换用户启用/停用状态 */
+async function handleToggleStatus(row: User) {
+  const newStatus = row.status === 1 ? 0 : 1
+  const action = newStatus === 0 ? '停用' : '启用'
+  await ElMessageBox.confirm(`确定${action}用户「${row.username}」吗？`, '确认', { type: 'warning' })
+  try {
+    await store.save({ username: row.username, realName: row.realName || '', role: row.role, status: newStatus }, row.id)
+    ElMessage.success(`已${action}`)
+    fetchData()
+  } catch {
+    ElMessage.error(`${action}失败`)
+  }
 }
 
 /** 打开添加/编辑弹窗 */
@@ -183,33 +197,6 @@ async function handleSave() {
   }
 }
 
-/** 删除单个用户 */
-async function handleDelete(row: User) {
-  await ElMessageBox.confirm('确定删除该用户？', '确认', { type: 'warning' })
-  try {
-    await store.remove(row.id!)
-    ElMessage.success('已删除')
-    fetchData()
-  } catch {
-    ElMessage.error('删除失败')
-  }
-}
-
-/** 批量删除选中用户 */
-async function handleBatchDelete() {
-  await ElMessageBox.confirm(`确定删除选中的 ${selectedIds.value.length} 个用户？`, '批量删除', { type: 'warning' })
-  try {
-    for (const id of selectedIds.value) {
-      await store.remove(id)
-    }
-    ElMessage.success(`已删除 ${selectedIds.value.length} 个用户`)
-    selectedIds.value = []
-    fetchData()
-  } catch {
-    ElMessage.error('批量删除失败')
-  }
-}
-
 /** 加载下拉选项（公司列表、角色列表） */
 async function loadOptions() {
   try {
@@ -226,6 +213,11 @@ async function loadOptions() {
 
 onMounted(async () => {
   await loadOptions()
+  fetchData()
+})
+
+/** keep-alive 激活时刷新数据 */
+onActivated(() => {
   fetchData()
 })
 </script>

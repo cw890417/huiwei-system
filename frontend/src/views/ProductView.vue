@@ -6,54 +6,53 @@
 -->
 <template>
   <div class="page-content page-split">
-    <div class="card">
-      <div class="card-header">
-        <div class="filters">
-          <el-input v-model="keyword" placeholder="搜索商品名" clearable style="width: 200px" @keyup.enter="search" />
-          <el-select v-model="categoryId" placeholder="分类" clearable style="width: 150px" @change="search">
-            <el-option v-for="c in categoryOptions" :key="c.dictValue" :label="c.dictLabel" :value="Number(c.dictValue)" />
-          </el-select>
-          <el-button type="primary" @click="search">查询</el-button>
-        </div>
-        <div class="actions">
-          <el-upload :before-upload="handleImport" :show-file-list="false" accept=".xlsx">
-            <el-button>导入Excel</el-button>
-          </el-upload>
-          <el-button @click="handleExport">导出Excel</el-button>
-          <el-button type="danger" :disabled="selectedIds.length === 0" @click="handleBatchDelete">
-            批量删除{{ selectedIds.length > 0 ? ` (${selectedIds.length})` : '' }}
-          </el-button>
-          <el-button type="primary" @click="openDialog()">添加商品</el-button>
-        </div>
-      </div>
-    </div>
+    <!-- 可折叠搜索卡片 -->
+    <SearchCard v-model:collapsed="searchCollapsed" @search="search" @reset="resetSearch">
+      <el-input v-model="keyword" placeholder="搜索商品名" clearable style="width: 200px" @keyup.enter="search" />
+      <el-select v-model="categoryId" placeholder="分类" clearable style="width: 150px">
+        <el-option v-for="c in categoryOptions" :key="c.dictValue" :label="c.dictLabel" :value="Number(c.dictValue)" />
+      </el-select>
+    </SearchCard>
 
-    <div class="card card--table">
-      <el-table :data="store.products" v-loading="store.loading" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="50" />
-        <el-table-column prop="code" label="编号" min-width="90" show-overflow-tooltip />
-        <el-table-column prop="name" label="商品名称" min-width="120" show-overflow-tooltip />
-        <el-table-column prop="spec" label="规格" min-width="100" show-overflow-tooltip />
-        <el-table-column prop="unit" label="单位" min-width="70" align="center" show-overflow-tooltip />
-        <el-table-column prop="price" label="售价" min-width="80" align="center" show-overflow-tooltip />
-        <el-table-column prop="categoryName" label="分类" min-width="90" show-overflow-tooltip />
-        <el-table-column label="操作" width="180" align="center" fixed="right">
-          <template #default="{ row }">
-            <el-button size="small" @click="openDialog(row)">编辑</el-button>
-            <el-button size="small" type="danger" @click="handleDelete(row)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+    <!-- 统一数据表格 -->
+    <DataTable
+      title="商品列表"
+      :data="store.products"
+      :loading="store.loading"
+      :total="store.total"
+      v-model:page="page"
+      v-model:size="size"
+      v-model:column-visible="columnVisible"
+      :columns="columnConfig"
+      @refresh="fetchData"
+      @page-change="fetchData"
+      @selection-change="handleSelectionChange"
+    >
+      <template #actions>
+        <el-upload :before-upload="handleImport" :show-file-list="false" accept=".xlsx">
+          <el-button>导入Excel</el-button>
+        </el-upload>
+        <el-button @click="handleExport">导出Excel</el-button>
+        <el-button type="danger" :disabled="selectedIds.length === 0" @click="handleBatchDelete">
+          批量删除{{ selectedIds.length > 0 ? ` (${selectedIds.length})` : '' }}
+        </el-button>
+        <el-button type="primary" @click="openDialog()">添加商品</el-button>
+      </template>
 
-      <el-pagination
-        v-model:current-page="page"
-        v-model:page-size="size"
-        :total="store.total"
-        layout="total, sizes, prev, pager, next"
-        :page-sizes="[10, 20, 50]"
-        @change="fetchData"
-      />
-    </div>
+      <el-table-column type="selection" width="50" />
+      <el-table-column v-if="(columnVisible['code'] ?? true)" prop="code" label="编号" min-width="90" align="center" show-overflow-tooltip sortable />
+      <el-table-column v-if="(columnVisible['name'] ?? true)" prop="name" label="商品名称" min-width="120" align="center" show-overflow-tooltip sortable />
+      <el-table-column v-if="(columnVisible['spec'] ?? true)" prop="spec" label="规格" min-width="100" align="center" show-overflow-tooltip sortable />
+      <el-table-column v-if="(columnVisible['unit'] ?? true)" prop="unit" label="单位" min-width="70" align="center" show-overflow-tooltip sortable />
+      <el-table-column v-if="(columnVisible['price'] ?? true)" prop="price" label="售价" min-width="100" align="right" class-name="col-money" :formatter="formatMoney" sortable />
+      <el-table-column v-if="(columnVisible['categoryName'] ?? true)" prop="categoryName" label="分类" min-width="90" align="center" show-overflow-tooltip sortable />
+      <el-table-column label="操作" width="180" align="center" fixed="right">
+        <template #default="{ row }">
+          <el-button size="small" @click="openDialog(row)">编辑</el-button>
+          <el-button size="small" type="danger" @click="handleDelete(row)">删除</el-button>
+        </template>
+      </el-table-column>
+    </DataTable>
 
     <!-- ===== 商品添加/编辑弹窗 ===== -->
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑商品' : '添加商品'" width="600px" @close="resetForm">
@@ -100,6 +99,10 @@ import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useProductStore } from '@/stores/product'
 import { dictApi } from '@/api/dict'
+import { formatMoney } from '@/utils/format'
+import SearchCard from '@/components/common/SearchCard.vue'
+import DataTable from '@/components/common/DataTable.vue'
+import type { ColumnConfig } from '@/components/common/ColumnSettings.vue'
 import type { Product } from '@/types/product'
 import type { SysDict } from '@/types/dict'
 
@@ -132,6 +135,9 @@ const selectedIds = ref<number[]>([])
 /** 商品添加/编辑弹窗的显示状态 */
 const dialogVisible = ref(false)
 
+/** 搜索卡片折叠状态 */
+const searchCollapsed = ref(false)
+
 /** 分类选项（从 sys_dict 表加载，类型为 product_category） */
 const categoryOptions = ref<SysDict[]>([])
 
@@ -157,6 +163,19 @@ const form = ref<Product>({ ...defaultForm })
  */
 function resetForm() { form.value = { ...defaultForm } }
 
+/** 列可见性状态 */
+const columnVisible = ref<Record<string, boolean>>({})
+
+/** 列配置：用于列可见性管理 */
+const columnConfig: ColumnConfig[] = [
+  { key: 'code', label: '编号', required: true },
+  { key: 'name', label: '商品名称', required: true },
+  { key: 'spec', label: '规格' },
+  { key: 'unit', label: '单位' },
+  { key: 'price', label: '售价' },
+  { key: 'categoryName', label: '分类' }
+]
+
 // ========== 数据获取 ==========
 
 /**
@@ -173,6 +192,14 @@ function fetchData() {
  * 将页码重置为第1页后重新获取数据
  */
 function search() { page.value = 1; fetchData() }
+
+/** 重置搜索条件 */
+function resetSearch() {
+  keyword.value = ''
+  categoryId.value = undefined
+  page.value = 1
+  fetchData()
+}
 
 // ========== 商品弹窗操作 ==========
 

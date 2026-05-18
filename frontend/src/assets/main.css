@@ -253,17 +253,10 @@ body {
 
 /* ===== 表头排序：文字居中与数据列对齐 ===== */
 
-/* 排序箭头不缩放 */
+/* 排序箭头不缩放，负右margin抵消自身24px宽度，文字独立居中，窄列不溢出 */
 .el-table th .caret-wrapper {
   flex-shrink: 0;
-}
-
-/* ::before inline-block占位24px，与右侧24px箭头等宽，使文字精确居中 */
-.el-table th.is-sortable .cell::before {
-  content: '';
-  display: inline-block;
-  width: 24px;
-  vertical-align: middle;
+  margin-right: -24px;
 }
 
 /* Element Plus 的 showOverflowTooltip 会给 .cell 加 inline width；

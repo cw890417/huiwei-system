@@ -1,56 +1,56 @@
 <!-- DictView.vue - 码值管理页面 -->
 <template>
   <div class="page-content page-split">
-    <div class="card">
-      <div class="card-header">
-        <div class="filters">
-          <el-input v-model="filterType" placeholder="筛选类型" clearable style="width: 200px" />
-          <el-button type="primary" @click="loadData">查询</el-button>
-        </div>
-        <div class="actions">
-          <el-upload :before-upload="handleImport" :show-file-list="false" accept=".xlsx">
-            <el-button>导入Excel</el-button>
-          </el-upload>
-          <el-button @click="handleExport">导出Excel</el-button>
-          <el-button type="danger" :disabled="selectedIds.length === 0" @click="handleBatchDelete">
-            批量删除{{ selectedIds.length > 0 ? ` (${selectedIds.length})` : '' }}
-          </el-button>
-          <el-button type="primary" @click="openDialog()">添加码值</el-button>
-        </div>
-      </div>
-    </div>
+    <!-- 可折叠搜索卡片 -->
+    <SearchCard v-model:collapsed="searchCollapsed" @search="search" @reset="resetSearch">
+      <el-input v-model="filterType" placeholder="筛选类型" clearable style="width: 200px" />
+    </SearchCard>
 
-    <div class="card card--table">
-      <el-table :data="paginatedList" v-loading="loading" @selection-change="onSelectionChange">
-        <el-table-column type="selection" width="50" />
-        <el-table-column prop="id" label="ID" min-width="70" align="center" />
-        <el-table-column prop="dictType" label="字典类型" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="dictLabel" label="标签名" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="dictValue" label="字典值" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="sortOrder" label="排序" min-width="80" align="center" />
-        <el-table-column prop="status" label="状态" min-width="80" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 1 ? 'success' : 'info'" size="small">
-              {{ row.status === 1 ? '启用' : '禁用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="180" align="center" fixed="right">
-          <template #default="{ row }">
-            <el-button size="small" @click="openDialog(row)">编辑</el-button>
-            <el-button size="small" type="danger" @click="handleDelete(row)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+    <!-- 统一数据表格 -->
+    <DataTable
+      title="码值列表"
+      :data="paginatedList"
+      :loading="loading"
+      :total="total"
+      v-model:page="page"
+      v-model:size="size"
+      v-model:column-visible="columnVisible"
+      :columns="columnConfig"
+      @refresh="loadData"
+      @page-change="onPageChange"
+      @selection-change="onSelectionChange"
+    >
+      <template #actions>
+        <el-upload :before-upload="handleImport" :show-file-list="false" accept=".xlsx">
+          <el-button>导入Excel</el-button>
+        </el-upload>
+        <el-button @click="handleExport">导出Excel</el-button>
+        <el-button type="danger" :disabled="selectedIds.length === 0" @click="handleBatchDelete">
+          批量删除{{ selectedIds.length > 0 ? ` (${selectedIds.length})` : '' }}
+        </el-button>
+        <el-button type="primary" @click="openDialog()">添加码值</el-button>
+      </template>
 
-      <el-pagination
-        v-model:current-page="page"
-        v-model:page-size="size"
-        :total="total"
-        layout="total, sizes, prev, pager, next"
-        :page-sizes="[10, 20, 50]"
-      />
-    </div>
+      <el-table-column type="selection" width="50" />
+      <el-table-column v-if="(columnVisible['id'] ?? true)" prop="id" label="ID" min-width="70" align="center" sortable />
+      <el-table-column v-if="(columnVisible['dictType'] ?? true)" prop="dictType" label="字典类型" min-width="150" align="center" show-overflow-tooltip sortable />
+      <el-table-column v-if="(columnVisible['dictLabel'] ?? true)" prop="dictLabel" label="标签名" min-width="150" align="center" show-overflow-tooltip sortable />
+      <el-table-column v-if="(columnVisible['dictValue'] ?? true)" prop="dictValue" label="字典值" min-width="150" align="center" show-overflow-tooltip sortable />
+      <el-table-column v-if="(columnVisible['sortOrder'] ?? true)" prop="sortOrder" label="排序" min-width="80" align="center" sortable />
+      <el-table-column v-if="(columnVisible['status'] ?? true)" prop="status" label="状态" min-width="80" align="center" sortable>
+        <template #default="{ row }">
+          <el-tag :type="row.status === 1 ? 'success' : 'info'" size="small">
+            {{ row.status === 1 ? '启用' : '禁用' }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" width="180" align="center" fixed="right">
+        <template #default="{ row }">
+          <el-button size="small" @click="openDialog(row)">编辑</el-button>
+          <el-button size="small" type="danger" @click="handleDelete(row)">删除</el-button>
+        </template>
+      </el-table-column>
+    </DataTable>
 
     <!-- 添加/编辑弹窗 -->
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑码值' : '添加码值'" width="500px" @close="resetForm">
@@ -83,6 +83,9 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { dictApi } from '@/api/dict'
+import SearchCard from '@/components/common/SearchCard.vue'
+import DataTable from '@/components/common/DataTable.vue'
+import type { ColumnConfig } from '@/components/common/ColumnSettings.vue'
 import type { SysDict } from '@/types/dict'
 
 // ========== 数据 ==========
@@ -92,11 +95,27 @@ const filterType = ref('')
 const selectedIds = ref<number[]>([])
 const dialogVisible = ref(false)
 
+/** 搜索卡片折叠状态 */
+const searchCollapsed = ref(false)
+
 /** 当前页码 */
 const page = ref(1)
 
 /** 每页条数 */
 const size = ref(20)
+
+/** 列可见性状态 */
+const columnVisible = ref<Record<string, boolean>>({})
+
+/** 列配置：用于列可见性管理 */
+const columnConfig: ColumnConfig[] = [
+  { key: 'id', label: 'ID', required: true },
+  { key: 'dictType', label: '字典类型' },
+  { key: 'dictLabel', label: '标签名' },
+  { key: 'dictValue', label: '字典值' },
+  { key: 'sortOrder', label: '排序' },
+  { key: 'status', label: '状态' }
+]
 
 /** 前端筛选 */
 const filteredList = computed(() => {
@@ -139,6 +158,19 @@ function onSelectionChange(rows: SysDict[]) {
 }
 
 // ========== 数据加载 ==========
+
+/** 搜索：重置页码（客户端筛选自动生效） */
+function search() { page.value = 1 }
+
+/** 重置搜索条件 */
+function resetSearch() {
+  filterType.value = ''
+  page.value = 1
+}
+
+/** 分页变化：客户端分页，无需额外处理 */
+function onPageChange() { /* v-model 自动驱动 computed */ }
+
 async function loadData() {
   loading.value = true
   page.value = 1
