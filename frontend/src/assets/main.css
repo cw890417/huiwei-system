@@ -140,30 +140,36 @@ body {
   overflow: hidden;
 }
 
-/* 表格表头样式 */
-.el-table th.el-table__cell {
+/* 表格表头样式（排除滚动条补偿列 gutter） */
+.el-table th.el-table__cell:not(.gutter) {
   background-color: #f8fafc !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   color: #374151 !important;
-  text-align: center !important;
-  padding: 12px 16px !important;
+  padding: 12px 0 !important;
   border-bottom: 2px solid #d1d5db !important;
   white-space: nowrap !important;
-  word-break: keep-all !important;
-  overflow-wrap: normal !important;
 }
 
-/* 表头内的 cell 容器也不换行 */
-.el-table th.el-table__cell .cell {
-  white-space: nowrap !important;
-  word-break: keep-all !important;
+/* 表头和数据单元格统一：相同盒模型、相同padding、相同换行策略 */
+.el-table th.el-table__cell .cell,
+.el-table td.el-table__cell .cell {
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 12px;
 }
 
-/* 数据行样式 */
-.el-table td.el-table__cell {
-  padding: 12px 16px !important;
+/* 数据行 padding（排除滚动条补偿列 gutter） */
+.el-table td.el-table__cell:not(.gutter) {
+  padding: 12px 0 !important;
   border-bottom: 1px solid #e5e7eb;
+}
+
+/* 排序图标不过分缩放 */
+.el-table th .caret-wrapper {
+  flex-shrink: 0;
 }
 
 /* 去掉斑马纹 */
@@ -243,6 +249,33 @@ body {
 @media print {
   body { background: #fff !important; color: #000 !important; }
   .sidebar { display: none !important; }
+}
+
+/* ===== 表头排序：文字居中与数据列对齐 ===== */
+
+/* 排序箭头不缩放 */
+.el-table th .caret-wrapper {
+  flex-shrink: 0;
+}
+
+/* ::before inline-block占位24px，与右侧24px箭头等宽，使文字精确居中 */
+.el-table th.is-sortable .cell::before {
+  content: '';
+  display: inline-block;
+  width: 24px;
+  vertical-align: middle;
+}
+
+/* Element Plus 的 showOverflowTooltip 会给 .cell 加 inline width；
+   去掉 min-width 防止与父级宽度不一致 */
+.el-table td .cell.el-tooltip {
+  min-width: 0;
+}
+
+/* 金额列标红 */
+.el-table .col-money .cell {
+  color: #dc2626;
+  font-weight: 600;
 }
 
 /* ===== 表格列宽拖拽手柄 ===== */
